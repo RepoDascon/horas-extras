@@ -1,0 +1,263 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#1D4ED8">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Horas Extras">
+<title>Horas Extras</title>
+<meta name="claude:search" content="App de controle de horas extras para celular: registrar entrada e saída, ver histórico do mês, banco de horas e valor estimado a receber com adicionais de 50% e 100%. Layout mobile com barra de abas inferior em azul e branco. Parecido com um app de ponto eletrônico.">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;700&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#F5F6F8;font-family:Inter,system-ui,sans-serif;color:#111827;-webkit-tap-highlight-color:transparent}
+main{max-width:480px;margin:0 auto;padding:calc(env(safe-area-inset-top) + 28px) 20px 110px;display:flex;flex-direction:column;gap:16px}
+h1{margin:0;font-family:'Space Grotesk',sans-serif;font-size:30px}
+.sub{font-size:13px;color:#5B6170;font-weight:500}
+.num{font-family:'Space Grotesk',sans-serif;font-weight:700}
+.card{background:#fff;border-radius:18px;padding:16px}
+.list{background:#fff;border-radius:18px;padding:0 16px}
+.row{display:flex;justify-content:space-between;align-items:center;min-height:50px;border-bottom:1px solid #EEF0F3;font-size:14px;gap:12px}
+.row:last-child{border-bottom:0}
+.grid2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.hero{background:#1D4ED8;color:#fff;border-radius:24px;padding:22px;display:flex;flex-direction:column;gap:12px}
+.dark{background:#111827;color:#fff;border-radius:24px;padding:22px;display:flex;flex-direction:column;gap:6px}
+.big{height:56px;border:0;border-radius:16px;background:#fff;color:#1D4ED8;font:600 16px Inter,sans-serif;cursor:pointer}
+.btn{height:44px;padding:0 16px;border:0;border-radius:12px;background:#EEF2FF;color:#1D4ED8;font:600 14px Inter,sans-serif;cursor:pointer}
+.btn.danger{background:#FEE2E2;color:#991B1B}
+.btn.primary{background:#1D4ED8;color:#fff}
+.link{border:0;background:none;color:#1D4ED8;font:600 13px Inter,sans-serif;cursor:pointer;min-height:44px}
+.lbl{font-size:12px;font-weight:600;color:#5B6170;letter-spacing:.06em;margin-top:4px}
+.pill{font-size:13px;font-weight:700;padding:4px 10px;border-radius:999px;white-space:nowrap}
+.amber{color:#B45309}.red{color:#B91C1C}.green{color:#15803D}
+input{font:500 15px Inter,sans-serif;color:#111827;border:1px solid #D1D5DB;border-radius:10px;height:40px;padding:0 10px;background:#fff;width:100px;text-align:right}
+input[type=date]{width:auto;text-align:left}
+.nav{position:fixed;left:0;right:0;bottom:0;background:#fff;border-top:1px solid #E4E7EC;display:flex;justify-content:space-around;padding:8px 0 calc(env(safe-area-inset-bottom) + 10px)}
+.nav button{display:flex;flex-direction:column;align-items:center;gap:4px;min-width:64px;min-height:44px;border:0;background:none;color:#5B6170;font:500 11px Inter,sans-serif;cursor:pointer}
+.nav button.on{color:#1D4ED8;font-weight:600}
+.mnav{display:flex;align-items:center;justify-content:space-between;background:#fff;border-radius:16px;padding:4px}
+.mnav button{width:44px;height:44px;border:0;background:none;font-size:22px;color:#374151;cursor:pointer}
+.sheet-bg{position:fixed;inset:0;background:rgba(17,24,39,.45);display:flex;align-items:flex-end;justify-content:center;z-index:10}
+.sheet{background:#F5F6F8;width:100%;max-width:480px;border-radius:24px 24px 0 0;padding:20px 20px calc(env(safe-area-inset-bottom) + 24px);display:flex;flex-direction:column;gap:14px;max-height:85vh;overflow:auto}
+.switch{width:52px;height:32px;border:0;border-radius:16px;padding:3px;display:flex;background:#D1D5DB;cursor:pointer;flex:none}
+.switch span{width:26px;height:26px;border-radius:13px;background:#fff;box-shadow:0 1px 2px rgba(0,0,0,.2)}
+.switch.on{background:#1D4ED8;justify-content:flex-end}
+.bars{display:flex;align-items:flex-end;justify-content:space-around;height:130px;gap:10px}
+.bars div{flex:1;display:flex;flex-direction:column;align-items:center;gap:6px;font-size:11px;color:#5B6170}
+.bars i{display:block;width:100%;max-width:44px;border-radius:8px;background:#1D4ED8}
+.empty{color:#5B6170;font-size:14px;text-align:center;padding:24px 0}
+</style>
+</head>
+<body>
+<main id="app"></main>
+<nav class="nav" id="nav"></nav>
+<div id="sheet"></div>
+<div id="toast" role="status" style="position:fixed;left:50%;transform:translateX(-50%);bottom:110px;background:#111827;color:#fff;padding:12px 16px;border-radius:12px;font-size:14px;opacity:0;transition:opacity .2s;pointer-events:none;z-index:20;max-width:90vw;text-align:center"></div>
+<script>
+const KEY = 'horas-extras-v1';
+const DEF = {days:{}, cfg:{jornada:[0,480,480,480,480,480,0], intervalo:60, rate:30, pUtil:50, pDom:100,
+  holidays:'01/01, 21/04, 01/05, 07/09, 12/10, 02/11, 15/11, 20/11, 25/12', noturno:false, pNot:20, banco:true}};
+let S = load();
+let tab = 'hoje';
+let cur = new Date(); cur.setDate(1);
+function load(){ try{ const r = JSON.parse(localStorage.getItem(KEY)); if(r && r.cfg) return {days:r.days||{}, cfg:Object.assign({}, DEF.cfg, r.cfg)}; }catch(e){} return JSON.parse(JSON.stringify(DEF)); }
+function save(){ try{ localStorage.setItem(KEY, JSON.stringify(S)); }catch(e){} }
+
+const pad = n => String(n).padStart(2,'0');
+const dkey = d => d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());
+const parseKey = k => { const [y,m,d] = k.split('-').map(Number); return new Date(y,m-1,d); };
+const toMin = s => { const m = /^(\d{1,2}):(\d{2})$/.exec(String(s).trim()); return m ? (+m[1])*60 + (+m[2]) : null; };
+const hhmm = m => pad(Math.floor(m/60)%24)+':'+pad(m%60);
+const nowMin = () => { const d = new Date(); return d.getHours()*60 + d.getMinutes(); };
+function fmt(min, sign){ const s = min<0 ? '−' : (sign && min>0 ? '+' : ''); min = Math.abs(Math.round(min)); return s + Math.floor(min/60)+'h '+pad(min%60); }
+const brl = v => 'R$ ' + v.toFixed(2).replace('.',',').replace(/\B(?=(\d{3})+(?!\d))/g,'.');
+const WD = ['DOM','SEG','TER','QUA','QUI','SEX','SÁB'];
+const WDL = ['Domingo','Segunda','Terça','Quarta','Quinta','Sexta','Sábado'];
+const MES = ['Janeiro','Fevereiro','Março','Abril','Maio','Junho','Julho','Agosto','Setembro','Outubro','Novembro','Dezembro'];
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+function isHoliday(d){ const t = pad(d.getDate())+'/'+pad(d.getMonth()+1); return S.cfg.holidays.split(/[,;\s]+/).includes(t); }
+function calcDay(k){
+  const d = parseKey(k), p = (S.days[k]||[]).map(toMin).filter(x => x!==null).sort((a,b)=>a-b);
+  const isToday = k === dkey(new Date());
+  let worked = 0, night = 0, open = p.length % 2 === 1;
+  for(let i=0;i<p.length;i+=2){
+    let a = p[i], b = i+1<p.length ? p[i+1] : (isToday ? nowMin() : a);
+    if(b < a) b += 1440;
+    worked += b - a;
+    for(const [x,y] of [[0,300],[1320,1740],[2760,3180]]) night += Math.max(0, Math.min(b,y) - Math.max(a,x));
+  }
+  const special = d.getDay()===0 || isHoliday(d);
+  const jor = special ? 0 : S.cfg.jornada[d.getDay()];
+  const diff = worked - jor;
+  return {k, d, p, worked, night, open, special, jor,
+    e50: special ? 0 : Math.max(diff,0), e100: special ? worked : 0,
+    saldo: open ? 0 : (special ? worked : diff)};
+}
+function calcMonth(y,m){
+  const pre = y+'-'+pad(m+1)+'-';
+  const days = Object.keys(S.days).filter(k => k.startsWith(pre) && S.days[k].length).sort().reverse().map(calcDay);
+  const t = {days, e50:0, e100:0, night:0, worked:0};
+  days.forEach(x => { t.e50+=x.e50; t.e100+=x.e100; t.night+=x.night; t.worked+=x.worked; });
+  const r = S.cfg.rate;
+  t.v50 = r*(1+S.cfg.pUtil/100)*t.e50/60;
+  t.v100 = r*(1+S.cfg.pDom/100)*t.e100/60;
+  t.vNot = S.cfg.noturno ? r*S.cfg.pNot/100*t.night/60 : 0;
+  t.total = t.v50 + t.v100 + t.vNot;
+  return t;
+}
+function bank(){ return Object.keys(S.days).filter(k => S.days[k].length).map(calcDay).reduce((s,x)=>s+x.saldo,0); }
+
+function punch(){
+  const k = dkey(new Date());
+  (S.days[k] = S.days[k]||[]).push(hhmm(nowMin()));
+  save(); render();
+}
+
+const ICON = {
+  hoje:'<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>',
+  hist:'<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01"/></svg>',
+  res:'<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M5 20V12M12 20V5M19 20v-9"/></svg>',
+  cfg:'<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg>'
+};
+function renderNav(){
+  const items = [['hoje','Hoje'],['hist','Histórico'],['res','Resumo'],['cfg','Ajustes']];
+  document.getElementById('nav').innerHTML = items.map(([id,l]) => `<button class="${tab===id?'on':''}" onclick="go('${id}')">${ICON[id]}${l}</button>`).join('');
+}
+function go(t){ tab = t; render(); window.scrollTo(0,0); }
+
+function viewHoje(){
+  const now = new Date(), k = dkey(now), c = calcDay(k), b = bank();
+  const status = !c.p.length ? 'Nenhuma marcação hoje' : c.open ? 'Em expediente desde '+hhmm(c.p[c.p.length-1]) : 'Fora do expediente · última saída '+hhmm(c.p[c.p.length-1]);
+  const extra = c.special ? c.e100 : c.e50;
+  return `<div><div class="sub">${WDL[now.getDay()]}, ${now.getDate()} de ${MES[now.getMonth()].toLowerCase()}</div><h1>Hoje</h1></div>
+  <section class="hero">
+    <div style="display:flex;align-items:center;gap:8px;font-size:13px;font-weight:500"><span style="width:8px;height:8px;border-radius:4px;background:${c.open?'#86EFAC':'#C7CBD4'}"></span>${status}</div>
+    <div class="num" style="font-size:52px;line-height:1">${fmt(c.worked)}</div>
+    <div style="font-size:13px;color:#DBE4FF">trabalhadas hoje · ${c.special ? (now.getDay()===0?'domingo':'feriado')+' (100%)' : 'jornada de '+fmt(c.jor)}</div>
+    <button class="big" onclick="punch()">${c.open ? 'Registrar saída' : 'Registrar entrada'}</button>
+  </section>
+  <div class="grid2">
+    <div class="card"><div class="sub">Extra hoje</div><div class="num ${c.special?'red':'amber'}" style="font-size:24px">${fmt(extra, true)}</div><div class="sub">adicional ${c.special?S.cfg.pDom:S.cfg.pUtil}%</div></div>
+    <div class="card"><div class="sub">Banco de horas</div><div class="num ${b<0?'red':'green'}" style="font-size:24px">${S.cfg.banco?fmt(b,true):'—'}</div><div class="sub">${S.cfg.banco?'saldo acumulado':'desativado'}</div></div>
+  </div>
+  <div class="list">
+    <div class="row"><b>Marcações</b><button class="link" onclick="openDay('${k}')">Editar</button></div>
+    ${c.p.length ? c.p.map((m,i)=>`<div class="row"><span>${i%2?'Saída':'Entrada'}</span><b style="font-variant-numeric:tabular-nums">${hhmm(m)}</b></div>`).join('') : '<div class="empty">Toque em "Registrar entrada" para começar.</div>'}
+  </div>`;
+}
+function monthNav(){ return `<div class="mnav"><button aria-label="Mês anterior" onclick="shift(-1)">‹</button><b>${MES[cur.getMonth()]} ${cur.getFullYear()}</b><button aria-label="Próximo mês" onclick="shift(1)">›</button></div>`; }
+function shift(n){ cur.setMonth(cur.getMonth()+n); render(); }
+function viewHist(){
+  const t = calcMonth(cur.getFullYear(), cur.getMonth());
+  const rows = t.days.map(c => {
+    const ex = c.special ? c.e100 : c.e50 || (c.saldo<0 ? c.saldo : 0);
+    const cls = c.special ? 'background:#FEE2E2;color:#991B1B' : ex>0 ? 'background:#FEF3C7;color:#92400E' : 'background:#F3F4F6;color:#4B5563';
+    const rng = c.p.length ? hhmm(c.p[0])+' – '+(c.open?'…':hhmm(c.p[c.p.length-1])) : '';
+    return `<button class="row" style="width:100%;border-left:0;border-right:0;border-top:0;background:none;font:inherit;color:inherit;cursor:pointer;text-align:left;min-height:62px" onclick="openDay('${c.k}')">
+      <span style="width:40px;display:flex;flex-direction:column;align-items:center"><span class="sub" style="font-size:11px">${WD[c.d.getDay()]}</span><span class="num" style="font-size:20px">${pad(c.d.getDate())}</span></span>
+      <span style="flex:1;display:flex;flex-direction:column;gap:2px"><span style="font-variant-numeric:tabular-nums;font-weight:500">${rng}</span><span class="sub" style="font-size:12px">${fmt(c.worked)} trabalhadas${c.special?' · 100%':''}</span></span>
+      <span class="pill" style="${cls}">${fmt(ex, true)}</span></button>`;
+  }).join('');
+  return `<div style="display:flex;justify-content:space-between;align-items:flex-end"><h1>Histórico</h1><button class="btn" onclick="openDay(dkey(new Date()), true)">+ Manual</button></div>
+  ${monthNav()}
+  <div class="list">${rows || '<div class="empty">Nenhum registro neste mês.</div>'}</div>`;
+}
+function viewRes(){
+  const y = cur.getFullYear(), m = cur.getMonth(), t = calcMonth(y,m), b = bank();
+  const weeks = [0,0,0,0,0];
+  t.days.forEach(c => { weeks[Math.min(4, Math.floor((c.d.getDate()-1)/7))] += c.e50 + c.e100; });
+  const max = Math.max(60, ...weeks);
+  return `<div><div class="sub">${MES[m]} ${y}</div><h1>Resumo do mês</h1></div>
+  ${monthNav()}
+  <section class="dark"><span style="font-size:13px;color:#C7CBD4">Horas extras no mês</span>
+    <span class="num" style="font-size:48px;line-height:1.05">${fmt(t.e50+t.e100)}</span>
+    <span style="font-size:15px;color:#FCD34D;font-weight:600">≈ ${brl(t.total)} a receber</span>
+    <span style="font-size:12px;color:#C7CBD4">estimativa com valor da hora de ${brl(S.cfg.rate)}${S.cfg.noturno?' · inclui noturno '+brl(t.vNot):''}</span></section>
+  <div class="grid2">
+    <div class="card"><div class="sub">Dias úteis · ${S.cfg.pUtil}%</div><div class="num amber" style="font-size:22px">${fmt(t.e50)}</div><div class="sub">${brl(t.v50)}</div></div>
+    <div class="card"><div class="sub">Dom. e feriados · ${S.cfg.pDom}%</div><div class="num red" style="font-size:22px">${fmt(t.e100)}</div><div class="sub">${brl(t.v100)}</div></div>
+  </div>
+  <div class="card" style="display:flex;flex-direction:column;gap:12px"><b style="font-size:14px">Extras por semana</b>
+    <div class="bars">${weeks.map((w,i)=>`<div><b style="color:#374151">${w?fmt(w):'—'}</b><i style="height:${Math.max(4,Math.round(w/max*90))}px;${w?'':'background:#E5E7EB'}"></i>Sem ${i+1}</div>`).join('')}</div></div>
+  <div class="card" style="display:flex;justify-content:space-between;align-items:center">
+    <div><div class="sub">Banco de horas</div><div class="num ${b<0?'red':'green'}" style="font-size:22px">${S.cfg.banco?fmt(b,true):'—'}</div></div>
+    <button class="btn" onclick="exportCSV()">${window.Android?'Enviar':'Copiar'} planilha</button></div>`;
+}
+function hIn(id,min){ return `<input inputmode="numeric" id="${id}" value="${hhmm(min).replace(/^00/,'0')}" onchange="setCfg()">`; }
+function viewCfg(){
+  const c = S.cfg;
+  const jor = [1,2,3,4,5,6].map(i => `<div class="row"><span>${WDL[i]}</span>${hIn('j'+i, c.jornada[i])}</div>`).join('');
+  const sw = (key,l) => `<div class="row"><span>${l}</span><button class="switch ${c[key]?'on':''}" aria-label="${l}" aria-pressed="${!!c[key]}" onclick="S.cfg.${key}=!S.cfg.${key};save();render()"><span></span></button></div>`;
+  return `<h1>Ajustes</h1>
+  <div class="lbl">JORNADA (horas por dia; 0:00 = folga)</div>
+  <div class="list">${jor}<div class="row"><span>Domingo</span><span class="sub">sempre 100%</span></div></div>
+  <div class="lbl">CÁLCULO</div>
+  <div class="list">
+    <div class="row"><label for="rate">Valor da hora (R$)</label><input id="rate" inputmode="decimal" value="${String(c.rate).replace('.',',')}" onchange="setCfg()"></div>
+    <div class="row"><label for="pu">Extra em dia útil (%)</label><input id="pu" inputmode="numeric" value="${c.pUtil}" onchange="setCfg()"></div>
+    <div class="row"><label for="pd">Domingos e feriados (%)</label><input id="pd" inputmode="numeric" value="${c.pDom}" onchange="setCfg()"></div>
+    <div class="row"><label for="pn">Adicional noturno (%)</label><input id="pn" inputmode="numeric" value="${c.pNot}" onchange="setCfg()"></div>
+    <div class="row" style="flex-direction:column;align-items:stretch;padding:12px 0;gap:8px"><label for="hol">Feriados (dd/mm, separados por vírgula)</label><input id="hol" style="width:100%;text-align:left" value="${esc(c.holidays)}" onchange="setCfg()"></div>
+  </div>
+  <div class="lbl">OPÇÕES</div>
+  <div class="list">${sw('banco','Usar banco de horas')}${sw('noturno','Calcular adicional noturno (22h–5h)')}</div>
+  <div class="lbl">DADOS</div>
+  <div class="list"><div class="row"><span>Os registros ficam salvos neste aparelho.</span></div>
+    <div class="row"><button class="btn" onclick="exportCSV()">${window.Android?'Enviar':'Copiar'} mês (planilha)</button><button class="btn danger" onclick="wipe()">Apagar tudo</button></div></div>`;
+}
+function setCfg(){
+  const c = S.cfg, g = id => document.getElementById(id).value;
+  for(let i=1;i<=6;i++){ const v = toMin(g('j'+i)); if(v!==null) c.jornada[i] = v; }
+  const r = parseFloat(g('rate').replace(',','.')); if(!isNaN(r)) c.rate = r;
+  ['pu','pd','pn'].forEach((id,i) => { const v = parseFloat(g(id)); if(!isNaN(v)) c[['pUtil','pDom','pNot'][i]] = v; });
+  c.holidays = g('hol');
+  save(); render();
+}
+let wipeArmed = false;
+function wipe(){ if(!wipeArmed){ wipeArmed = true; toast('Toque de novo em "Apagar tudo" para confirmar.'); setTimeout(()=>wipeArmed=false, 4000); return; } wipeArmed = false; S.days = {}; save(); render(); toast('Registros apagados.'); }
+function toast(m){ const t = document.getElementById('toast'); t.textContent = m; t.style.opacity = 1; clearTimeout(toast.h); toast.h = setTimeout(()=>t.style.opacity = 0, 3000); }
+
+let sheetKey = null, sheetManual = false;
+function openDay(k, manual){ sheetKey = k; sheetManual = !!manual; renderSheet(); }
+function closeSheet(){ sheetKey = null; document.getElementById('sheet').innerHTML=''; render(); }
+function renderSheet(){
+  if(!sheetKey) return;
+  const p = (S.days[sheetKey]||[]).slice().sort((a,b)=>toMin(a)-toMin(b)), d = parseKey(sheetKey);
+  document.getElementById('sheet').innerHTML = `<div class="sheet-bg" onclick="if(event.target===this)closeSheet()"><div class="sheet" role="dialog" aria-label="Editar dia">
+    <div style="display:flex;justify-content:space-between;align-items:center"><b style="font-size:18px">${WDL[d.getDay()]}, ${d.getDate()}/${pad(d.getMonth()+1)}</b><button class="link" onclick="closeSheet()">Fechar</button></div>
+    ${sheetManual ? `<div class="row" style="border:0"><label for="sd">Data</label><input type="date" id="sd" value="${sheetKey}" onchange="openDay(this.value||sheetKey,true)"></div>` : ''}
+    <div class="list">${p.length ? p.map((t,i)=>`<div class="row"><span>${i%2?'Saída':'Entrada'}</span><span style="display:flex;gap:8px;align-items:center"><input type="time" value="${t}" onchange="editP(${i},this.value)" aria-label="Horário"><button class="btn danger" aria-label="Remover" onclick="delP(${i})">✕</button></span></div>`).join('') : '<div class="empty">Sem marcações.</div>'}</div>
+    <div class="row" style="border:0"><input type="time" id="nt" aria-label="Novo horário" style="width:140px"><button class="btn primary" onclick="addP()">Adicionar</button></div>
+  </div></div>`;
+}
+function sorted(){ return (S.days[sheetKey]||[]).slice().sort((a,b)=>toMin(a)-toMin(b)); }
+function editP(i,v){ if(toMin(v)===null) return; const p = sorted(); p[i] = v; S.days[sheetKey] = p; save(); renderSheet(); }
+function delP(i){ const p = sorted(); p.splice(i,1); if(p.length) S.days[sheetKey] = p; else delete S.days[sheetKey]; save(); renderSheet(); }
+function addP(){ const v = document.getElementById('nt').value; if(toMin(v)===null) return; (S.days[sheetKey] = S.days[sheetKey]||[]).push(v); save(); renderSheet(); }
+
+function exportCSV(){
+  const t = calcMonth(cur.getFullYear(), cur.getMonth());
+  const lines = ['Data;Marcações;Trabalhado;Extra 50%;Extra 100%;Noturno'];
+  t.days.slice().reverse().forEach(c => lines.push([c.k, c.p.map(hhmm).join(' '), fmt(c.worked), fmt(c.e50), fmt(c.e100), fmt(c.night)].join(';')));
+  lines.push(['TOTAL','',fmt(t.worked),fmt(t.e50),fmt(t.e100),fmt(t.night)].join(';'));
+  lines.push(['VALOR ESTIMADO','','',brl(t.v50),brl(t.v100),brl(t.vNot)].join(';'));
+  const txt = lines.join('\n');
+  if(window.Android){ Android.share(txt, 'Horas extras '+MES[cur.getMonth()]+' '+cur.getFullYear()); return; }
+  const ok = () => toast('Planilha do mês copiada. Cole no Excel ou Planilhas.');
+  try{ navigator.clipboard.writeText(txt).then(ok, () => toast('Não foi possível copiar.')); }catch(e){ toast('Não foi possível copiar.'); }
+}
+
+function render(){
+  const v = {hoje:viewHoje, hist:viewHist, res:viewRes, cfg:viewCfg}[tab];
+  document.getElementById('app').innerHTML = v();
+  renderNav();
+}
+window.onBack = () => { if(sheetKey){ closeSheet(); return true; } if(tab!=='hoje'){ go('hoje'); return true; } return false; };
+render();
+setInterval(() => { if(tab==='hoje' && !sheetKey && document.activeElement.tagName!=='INPUT') render(); }, 30000);
+</script>
+</body>
+</html>
